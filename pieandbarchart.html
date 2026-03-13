@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dual Matrix Dashboard</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        :root {
+            --neon-cyan: #00f2ff;
+            --neon-purple: #bc13fe;
+            --neon-yellow: #f3ff00;
+        }
+
+        body {
+            background: #050508;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', sans-serif;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* Animated Grid */
+        .grid-bg {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                linear-gradient(to right, rgba(0, 242, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(0, 242, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: -1;
+            animation: moveGrid 20s linear infinite;
+        }
+
+        @keyframes moveGrid {
+            from { transform: translateY(0); }
+            to { transform: translateY(50px); }
+        }
+
+        /* Neon Glass Cards */
+        .glass-card {
+            background: rgba(15, 15, 25, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 242, 255, 0.2);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            transition: 0.3s ease;
+        }
+
+        .glass-card:hover {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.2);
+        }
+
+        .btn-cyber {
+            background: transparent;
+            border: 2px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: bold;
+            transition: 0.4s;
+        }
+
+        .btn-cyber:hover {
+            background: var(--neon-cyan);
+            color: #000;
+            box-shadow: 0 0 30px var(--neon-cyan);
+        }
+
+        .form-control {
+            background: rgba(0, 0, 0, 0.4) !important;
+            border: 1px solid rgba(0, 242, 255, 0.3) !important;
+            color: white !important;
+        }
+
+        .form-control:focus {
+            border-color: var(--neon-yellow) !important;
+            box-shadow: 0 0 15px var(--neon-yellow) !important;
+        }
+
+        .title-gradient {
+            background: linear-gradient(90deg, #00f2ff, #bc13fe, #f3ff00);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="grid-bg"></div>
+
+    <div class="container py-5">
+        <header class="text-center mb-5">
+            <h1 class="text-5xl font-black title-gradient italic">SYSTEM_SYNC DASHBOARD</h1>
+            <p class="text-gray-500 tracking-[0.3em] text-xs mt-2 uppercase">Dual-Engine Visualization Mode</p>
+        </header>
+
+        <div class="row g-4">
+            <div class="col-lg-3">
+                <div class="glass-card p-4">
+                    <h3 class="text-yellow-400 text-xs font-bold mb-4 tracking-widest uppercase">>> Master Input</h3>
+                    <form id="masterForm">
+                        <div class="mb-3">
+                            <label class="text-[10px] text-gray-500 uppercase">Label</label>
+                            <input type="text" id="labelInput" class="form-control" placeholder="Phase A" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="text-[10px] text-gray-500 uppercase">Value</label>
+                            <input type="number" id="valueInput" class="form-control" placeholder="100" required>
+                        </div>
+                        <button type="submit" class="btn btn-cyber w-full py-3 mb-3">Sync Data</button>
+                    </form>
+                    <hr class="border-gray-800 mb-3">
+                    <button id="downloadPdf" class="w-full text-xs text-purple-400 border border-purple-500 py-2 rounded mb-2 hover:bg-purple-500 hover:text-white transition">Export PDF Report</button>
+                    <button id="clearData" class="w-full text-[9px] text-red-600 hover:text-red-400 uppercase tracking-tighter">Wipe Terminal Data</button>
+                </div>
+            </div>
+
+            <div class="col-lg-9" id="captureSection">
+                <div class="row g-4">
+                    <div class="col-md-7">
+                        <div class="glass-card p-4 h-full">
+                            <h4 class="text-cyan-400 text-xs font-bold mb-4 uppercase tracking-widest">Linear Flux Analysis</h4>
+                            <div style="height: 300px;">
+                                <canvas id="barChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-5">
+                        <div class="glass-card p-4 h-full">
+                            <h4 class="text-purple-400 text-xs font-bold mb-4 uppercase tracking-widest">Orbital Weighting</h4>
+                            <div style="height: 300px;">
+                                <canvas id="pieChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <audio id="syncSfx" src="https://www.soundjay.com/buttons/sounds/button-16.mp3"></audio>
+
+    <script>
+        const { jsPDF } = window.jspdf;
+        const syncSfx = document.getElementById('syncSfx');
+        
+        // --- STORAGE ---
+        const getStoredData = () => {
+            const data = localStorage.getItem('dual_matrix_data');
+            return data ? JSON.parse(data) : { labels: [], vals: [] };
+        };
+
+        const saveToStorage = (labels, vals) => {
+            localStorage.setItem('dual_matrix_data', JSON.stringify({ labels, vals }));
+        };
+
+        let currentData = getStoredData();
+
+        // --- CHARTS INITIALIZATION ---
+        const barCtx = document.getElementById('barChart').getContext('2d');
+        const pieCtx = document.getElementById('pieChart').getContext('2d');
+
+        const neonColors = ['#00f2ff', '#bc13fe', '#f3ff00', '#ff0055', '#39ff14', '#ffffff'];
+
+        // Bar Chart
+        let barChart = new Chart(barCtx, {
+            type: 'bar',
+            data: {
+                labels: currentData.labels,
+                datasets: [{
+                    label: 'System Flux',
+                    data: currentData.vals,
+                    backgroundColor: 'rgba(0, 242, 255, 0.6)',
+                    borderColor: '#00f2ff',
+                    borderWidth: 2,
+                    borderRadius: 5
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grid: { color: '#1a1a1a' }, ticks: { color: '#00f2ff' } } } }
+        });
+
+        // Pie Chart
+        let pieChart = new Chart(pieCtx, {
+            type: 'pie',
+            data: {
+                labels: currentData.labels,
+                datasets: [{
+                    data: currentData.vals,
+                    backgroundColor: neonColors,
+                    borderColor: '#050508',
+                    borderWidth: 3
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#aaa', font: { size: 10 } } } } }
+        });
+
+        // --- CORE LOGIC ---
+        document.getElementById('masterForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            syncSfx.play();
+
+            const label = document.getElementById('labelInput').value;
+            const val = parseFloat(document.getElementById('valueInput').value);
+
+            // Update Bar
+            barChart.data.labels.push(label);
+            barChart.data.datasets[0].data.push(val);
+            barChart.update();
+
+            // Update Pie
+            pieChart.data.labels.push(label);
+            pieChart.data.datasets[0].data.push(val);
+            pieChart.update();
+
+            // Sync Storage
+            saveToStorage(barChart.data.labels, barChart.data.datasets[0].data);
+            e.target.reset();
+        });
+
+        // PDF Export (Captures both charts)
+        document.getElementById('downloadPdf').addEventListener('click', () => {
+            const section = document.getElementById('captureSection');
+            html2canvas(section, { backgroundColor: '#050508', scale: 2 }).then(canvas => {
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jsPDF('l', 'mm', 'a4');
+                pdf.setTextColor(0, 242, 255);
+                pdf.setFontSize(18);
+                pdf.text("DUAL MATRIX SYSTEM REPORT", 10, 15);
+                pdf.addImage(imgData, 'PNG', 10, 25, 275, 150);
+                pdf.save("Dual_Matrix_Report.pdf");
+            });
+        });
+
+        // Reset
+        document.getElementById('clearData').addEventListener('click', () => {
+            if(confirm("Confirm system purge?")) {
+                localStorage.removeItem('dual_matrix_data');
+                location.reload(); // Quickest way to reset both charts and storage
+            }
+        });
+    </script>
+</body>
+</html>
